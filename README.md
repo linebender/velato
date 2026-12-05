@@ -40,7 +40,7 @@ Several Lottie features are not yet supported, including:
 
 - Text
 - Image embedding
-- Advanced shapes (stroke dash, zig-zag, etc.)
+- Advanced shapes (zig-zag, etc.)
 - Layer effects other than Gaussian blur, drop shadow, fill, and tint (these require sink support; the built-in Vello sinks skip them)
 - Correct color stop handling
 - Split rotations

@@ -26,6 +26,7 @@ This release has an [MSRV][] of 1.88.
 - Added sequential trimming across repeater copies without changing paint order. ([#128][] by [@RobertBrewitz][])
 - Added `EvaluatedLayer::evaluated_paths()` to query shape paths after transforms, trims, and repeaters without rendering. ([#129][] by [@RobertBrewitz][])
 - Added `Renderer::append_evaluated()` to render saved evaluations without repeating layer evaluation. ([#130][] by [@RobertBrewitz][])
+- Added dash patterns and animated dash offsets for solid and gradient strokes. Exhaustive matches on `model::Stroke` must handle `AnimatedDashed`.
 
 ### Changed
 
