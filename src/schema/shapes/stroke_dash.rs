@@ -15,10 +15,10 @@ pub struct StrokeDashShape {
     /// Type of the dash
     #[serde(rename = "n")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    dash_type: Option<StrokeDashType>,
+    pub(crate) dash_type: Option<StrokeDashType>,
 
     /// Length of the dash
     #[serde(rename = "v")]
     #[serde(skip_serializing_if = "Option::is_none")]
-    length: Option<FloatValue>,
+    pub(crate) length: Option<FloatValue>,
 }
