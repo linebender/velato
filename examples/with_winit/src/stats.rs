@@ -5,7 +5,7 @@ use kurbo::{Affine, PathEl, Rect, Stroke};
 use peniko::{Brush, Color, Fill};
 use scenes::RobotoText;
 use std::collections::VecDeque;
-use vello::low_level::BumpAllocators;
+use vello::low_level::vello_encoding::BumpAllocators;
 use vello::{AaConfig, Scene};
 
 const SLIDING_WINDOW_SIZE: usize = 100;
