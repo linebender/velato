@@ -27,7 +27,7 @@ use clap::{CommandFactory, Parser};
 use kurbo::{Affine, Vec2};
 use peniko::Color;
 use scenes::{RobotoText, SceneParams, SceneSet};
-use vello::low_level::BumpAllocators;
+use vello::low_level::vello_encoding::BumpAllocators;
 use vello::util::{RenderContext, RenderSurface};
 use vello::{AaConfig, Renderer, RendererOptions, Scene, wgpu};
 
