@@ -354,3 +354,38 @@ fn evaluate_layers<'a>(
     }
     Ok(result)
 }
+
+#[cfg(test)]
+mod tests {
+    use crate::Composition;
+    use kurbo::Shape as _;
+
+    #[test]
+    fn held_paths_keep_all_their_points() {
+        // A square held, then a triangle: the square stays whole until then.
+        let square = serde_json::json!({ "c": true, "v": [[0, 0], [100, 0], [100, 100], [0, 100]],
+            "i": [[0, 0], [0, 0], [0, 0], [0, 0]], "o": [[0, 0], [0, 0], [0, 0], [0, 0]] });
+        let triangle = serde_json::json!({ "c": true, "v": [[0, 0], [10, 0], [0, 10]],
+            "i": [[0, 0], [0, 0], [0, 0]], "o": [[0, 0], [0, 0], [0, 0]] });
+        let json = serde_json::json!({
+            "v": "5.7.0", "fr": 30, "ip": 0, "op": 10, "w": 100, "h": 100, "layers": [{
+                "ty": 4, "ind": 1, "ip": 0, "op": 10, "st": 0, "sr": 1,
+                "ks": { "o": { "a": 0, "k": 100 }, "r": { "a": 0, "k": 0 }, "p": { "a": 0, "k": [0, 0] },
+                        "a": { "a": 0, "k": [0, 0] }, "s": { "a": 0, "k": [100, 100] } },
+                "shapes": [
+                    { "ty": "sh", "ks": { "a": 1, "k": [
+                        { "t": 0, "s": [square], "h": 1 }, { "t": 5, "s": [triangle], "h": 1 },
+                    ] } },
+                    { "ty": "fl", "c": { "a": 0, "k": [1, 0, 0, 1] }, "o": { "a": 0, "k": 100 } },
+                ],
+            }],
+        });
+        let composition = Composition::from_json(json).unwrap();
+        let area = |frame| {
+            let evaluated = composition.evaluate(frame).unwrap();
+            evaluated.layers[0].evaluated_paths()[0].area().abs()
+        };
+        assert!((area(2.0) - 10_000.0).abs() < 1.0, "{}", area(2.0));
+        assert!((area(5.0) - 50.0).abs() < 1.0, "{}", area(5.0));
+    }
+}

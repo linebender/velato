@@ -24,6 +24,10 @@ This release has an [MSRV][] of 1.89.
 
 - Animated paths now follow their keyframes' easing instead of morphing linearly. ([#138][] by [@RobertBrewitz][])
 
+### Fixed
+
+- Held path keyframes, and paths evaluated exactly at a keyframe, now keep all of their points when the next keyframe has a different point count. ([#139][] by [@RobertBrewitz][])
+
 ## [0.13.0][] (2026-12-06)
 
 This release has an [MSRV][] of 1.89.
@@ -293,6 +297,7 @@ This release has an [MSRV][] of 1.75.
 [#132]: https://github.com/linebender/velato/pull/132
 [#137]: https://github.com/linebender/velato/pull/137
 [#138]: https://github.com/linebender/velato/pull/138
+[#139]: https://github.com/linebender/velato/pull/139
 
 [Unreleased]: https://github.com/linebender/velato/compare/v0.13.0...HEAD
 [0.13.0]: https://github.com/linebender/velato/compare/v0.12.0...v0.13.0
