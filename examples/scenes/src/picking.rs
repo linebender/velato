@@ -17,8 +17,9 @@
 //! 4. **Draw overlays** — highlight the hovered layer, dim all others, and show a
 //!    tooltip at the cursor.
 
-use std::{collections::HashSet, sync::Arc, time::Instant};
+use std::{collections::HashSet, sync::Arc};
 
+use instant::Instant;
 use kurbo::{Affine, Point, Rect, Shape, Vec2};
 use peniko::{BlendMode, Brush, Color, Fill};
 use velato::{
