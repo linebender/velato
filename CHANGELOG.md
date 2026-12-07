@@ -15,6 +15,10 @@ You can find its changes [documented below](#0130-2026-12-06).
 
 This release has an [MSRV][] of 1.89.
 
+### Added
+
+- Added dash patterns and animated dash offsets for solid and gradient strokes. Exhaustive matches on `model::Stroke` must handle `AnimatedDashed`. ([#132][] by [@kremnyi][])
+
 ## [0.13.0][] (2026-12-06)
 
 This release has an [MSRV][] of 1.89.
@@ -236,6 +240,7 @@ This release has an [MSRV][] of 1.75.
 [@RobertBrewitz]: https://github.com/RobertBrewitz
 [@nicoburns]: https://github.com/nicoburns
 [@nixonyh]: https://github.com/nixonyh
+[@kremnyi]: https://github.com/kremnyi
 
 [#16]: https://github.com/linebender/velato/pull/16
 [#17]: https://github.com/linebender/velato/pull/17
@@ -280,6 +285,7 @@ This release has an [MSRV][] of 1.75.
 [#128]: https://github.com/linebender/velato/pull/128
 [#129]: https://github.com/linebender/velato/pull/129
 [#130]: https://github.com/linebender/velato/pull/130
+[#132]: https://github.com/linebender/velato/pull/132
 
 [Unreleased]: https://github.com/linebender/velato/compare/v0.13.0...HEAD
 [0.13.0]: https://github.com/linebender/velato/compare/v0.12.0...v0.13.0
