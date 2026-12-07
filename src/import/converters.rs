@@ -530,12 +530,11 @@ fn conv_stroke(
     let mut pattern = Vec::new();
     let mut offset = Value::Fixed(0.0);
     for dash in value.dashes.iter().flatten() {
+        // Like lottie-web, every length that is not the offset is part of the pattern.
         match (&dash.dash_type, &dash.length) {
-            (Some(StrokeDashType::Dash | StrokeDashType::Gap), Some(length)) => {
-                pattern.push(conv_scalar(length));
-            }
             (Some(StrokeDashType::Offset), Some(length)) => offset = conv_scalar(length),
-            _ => {}
+            (_, Some(length)) => pattern.push(conv_scalar(length)),
+            (_, None) => {}
         }
     }
     if pattern.is_empty() {
@@ -1327,6 +1326,22 @@ mod tests {
         let stroke = stroke.evaluate(0.0);
         assert_eq!(stroke.as_ref().dash_pattern.as_slice(), &[8.0, 5.0]);
         assert_eq!(stroke.as_ref().dash_offset, -2.0);
+    }
+
+    #[test]
+    fn dash_without_type_is_part_of_the_pattern() {
+        let source = serde_json::from_value(serde_json::json!({
+            "ty": "st", "w": { "a": 0, "k": 3 }, "o": { "a": 0, "k": 100 },
+            "c": { "a": 0, "k": [1, 0, 0, 1] },
+            "d": [
+                { "v": { "a": 0, "k": 8 } },
+                { "n": "g", "v": { "a": 0, "k": 5 } }
+            ]
+        }))
+        .unwrap();
+        let stroke = super::conv_draw(&source).unwrap().stroke.unwrap();
+        let stroke = stroke.evaluate(0.0);
+        assert_eq!(stroke.as_ref().dash_pattern.as_slice(), &[8.0, 5.0]);
     }
 
     #[test]
