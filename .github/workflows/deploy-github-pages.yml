@@ -1,12 +1,14 @@
-name: Web Demo Update
+name: Deploy web demo to GitHub Pages
 
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
 
 jobs:
-  release-web:
+  deploy:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success'
     permissions:
       contents: read
       pages: write
@@ -17,32 +19,41 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: Install | Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
 
+      - name: Read wasm-bindgen version from Cargo.lock
+        id: bindgen
+        run: |
+          package_id=$(cargo pkgid --locked wasm-bindgen)
+          echo "version=${package_id##*@}" >> "$GITHUB_OUTPUT"
+
       - name: Install | WASM Bindgen
         uses: jetli/wasm-bindgen-action@v0.2.0
         with:
-          version: 'latest'
+          version: ${{ steps.bindgen.outputs.version }}
 
       - name: Build | WASM
-        run: cargo build -p with_winit --bin with_winit_bin --release --target wasm32-unknown-unknown
+        run: cargo build --locked -p with_winit --bin with_winit_bin --release --target wasm32-unknown-unknown
 
       - name: Package | WASM
         run: |
           mkdir public
           wasm-bindgen --target web --out-dir public target/wasm32-unknown-unknown/release/with_winit_bin.wasm --no-typescript
-          cat << EOF > public/index.html
+          cat <<'EOF' > public/index.html
             <html>
-              <title>Velato Web Demo</title>
-              <meta content=no-cache http-equiv=Cache-control>
-              <meta content=-1 http-equiv=Expires>
-              <script type=module>import initSync from"/velato/with_winit_bin.js";initSync(`/velato/with_winit_bin_bg.wasm`);</script>
-              <link as=fetch crossorigin href=/velato/with_winit_bin_bg.wasm rel=preload type=application/wasm>
-              <link crossorigin href=/velato/with_winit_bin.js rel=modulepreload>
+              <head>
+                <title>Velato Web Demo</title>
+                <meta content=no-cache http-equiv=Cache-control>
+                <meta content=-1 http-equiv=Expires>
+                <script type=module>import init from "./with_winit_bin.js"; await init();</script>
+                <link as=fetch crossorigin href=./with_winit_bin_bg.wasm rel=preload type=application/wasm>
+                <link crossorigin href=./with_winit_bin.js rel=modulepreload>
               </head>
               <body>
                 <style>
