@@ -13,7 +13,7 @@ You can find its changes [documented below](#0120-2026-09-09).
 
 ## [Unreleased]
 
-This release has an [MSRV][] of 1.88.
+This release has an [MSRV][] of 1.89.
 
 ### Added
 
