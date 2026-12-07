@@ -4,7 +4,7 @@
 use super::{Composition, RenderSink, Renderer, model::ImageAsset, model::fixed};
 
 use kurbo::{Affine, Shape};
-use peniko::{BlendMode, Fill, ImageBrushRef, ImageData};
+use peniko::{BlendMode, Fill, ImageBrushRef, ImageData, StyleRef};
 use std::collections::HashMap;
 
 impl RenderSink for vello::Scene {
@@ -28,15 +28,14 @@ impl RenderSink for vello::Scene {
 
     fn draw(
         &mut self,
-        stroke: Option<&fixed::Stroke>,
+        style: StyleRef<'_>,
         transform: Affine,
         brush: &fixed::Brush,
         shape: &impl Shape,
     ) {
-        if let Some(stroke) = stroke {
-            self.stroke(stroke, transform, brush, None, shape);
-        } else {
-            self.fill(Fill::NonZero, transform, brush, None, shape);
+        match style {
+            StyleRef::Fill(rule) => self.fill(rule, transform, brush, None, shape),
+            StyleRef::Stroke(stroke) => self.stroke(stroke, transform, brush, None, shape),
         }
     }
 
@@ -75,16 +74,14 @@ impl RenderSink for VelloSceneSink<'_> {
 
     fn draw(
         &mut self,
-        stroke: Option<&fixed::Stroke>,
+        style: StyleRef<'_>,
         transform: Affine,
         brush: &fixed::Brush,
         shape: &impl Shape,
     ) {
-        if let Some(stroke) = stroke {
-            self.scene.stroke(stroke, transform, brush, None, shape);
-        } else {
-            self.scene
-                .fill(Fill::NonZero, transform, brush, None, shape);
+        match style {
+            StyleRef::Fill(rule) => self.scene.fill(rule, transform, brush, None, shape),
+            StyleRef::Stroke(stroke) => self.scene.stroke(stroke, transform, brush, None, shape),
         }
     }
 

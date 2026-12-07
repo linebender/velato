@@ -9,7 +9,7 @@ use super::{
     FilterLayerResult,
 };
 use kurbo::{Affine, PathEl, Rect};
-use peniko::Mix;
+use peniko::{Fill, Mix, StyleRef};
 use std::mem::swap;
 use std::ops::Range;
 
@@ -33,9 +33,14 @@ pub trait RenderSink {
         FilterLayerResult::Unsupported
     }
 
+    /// Fills or strokes `shape` with `brush`, depending on whether `style` is a fill or a stroke.
+    ///
+    /// Lottie lists fills and strokes as separate items, each with its own brush, opacity, and place
+    /// in the painting order. A shape with several of them is therefore drawn with a separate call
+    /// for each, from the bottom up.
     fn draw(
         &mut self,
-        stroke: Option<&fixed::Stroke>,
+        style: StyleRef<'_>,
         transform: Affine,
         brush: &fixed::Brush,
         shape: &impl kurbo::Shape,
@@ -249,6 +254,7 @@ impl Renderer {
 #[derive(Clone, Debug)]
 struct DrawData {
     stroke: Option<fixed::Stroke>,
+    fill: Fill,
     brush: fixed::Brush,
     alpha: f64,
     transform: Affine,
@@ -265,6 +271,7 @@ impl DrawData {
                 .stroke
                 .as_ref()
                 .map(|stroke| stroke.evaluate(frame).into_owned()),
+            fill: draw.fill,
             brush: draw.brush.evaluate(1.0, frame).into_owned(),
             alpha: alpha * draw.opacity.evaluate(frame) / 100.0,
             transform: Affine::IDENTITY,
@@ -652,7 +659,11 @@ impl Batch {
             path.as_slice()
         };
         if !path.is_empty() {
-            scene.draw(draw.stroke.as_ref(), draw.transform, brush, &path);
+            let style = match &draw.stroke {
+                Some(stroke) => StyleRef::Stroke(stroke),
+                None => StyleRef::Fill(draw.fill),
+            };
+            scene.draw(style, draw.transform, brush, &path);
         }
     }
 
@@ -664,5 +675,98 @@ impl Batch {
         self.repeat_draws.clear();
         self.next_copy = 0;
         self.trim_elements.clear();
+    }
+}
+
+#[cfg(test)]
+mod fill_tests {
+    use super::{RenderSink, Renderer};
+    use crate::Composition;
+    use crate::model::{ImageAsset, fixed};
+    use kurbo::{Affine, Point, Shape};
+    use peniko::{Fill, StyleRef};
+
+    #[derive(Default)]
+    struct Fills {
+        probe: Point,
+        fills: Vec<(Fill, bool)>,
+    }
+
+    impl RenderSink for Fills {
+        fn push_layer(
+            &mut self,
+            _: impl Into<peniko::BlendMode>,
+            _: f32,
+            _: Affine,
+            _: &impl Shape,
+        ) {
+        }
+
+        fn push_clip_layer(&mut self, _: Affine, _: &impl Shape) {}
+
+        fn pop_layer(&mut self) {}
+
+        fn draw(
+            &mut self,
+            style: StyleRef<'_>,
+            transform: Affine,
+            _: &fixed::Brush,
+            shape: &impl Shape,
+        ) {
+            let StyleRef::Fill(fill) = style else {
+                return;
+            };
+            let winding = shape.winding(transform.inverse() * self.probe);
+            let inside = match fill {
+                Fill::NonZero => winding != 0,
+                Fill::EvenOdd => winding % 2 != 0,
+            };
+            self.fills.push((fill, inside));
+        }
+
+        fn draw_image(&mut self, _: &ImageAsset, _: Affine, _: f64) {}
+    }
+
+    /// A shape layer with an outer and inner circle filled by `fill`.
+    fn rings(fill: serde_json::Value) -> Composition {
+        let circle = |size: f64| serde_json::json!({ "ty": "el", "d": 1, "p": { "a": 0, "k": [50, 50] }, "s": { "a": 0, "k": [size, size] } });
+        Composition::from_json(serde_json::json!({
+            "v": "5.7.0", "fr": 60, "ip": 0, "op": 10, "w": 100, "h": 100,
+            "layers": [{
+                "ty": 4, "ind": 1, "ip": 0, "op": 10, "st": 0,
+                "ks": { "p": { "a": 0, "k": [0, 0] }, "a": { "a": 0, "k": [0, 0] },
+                        "s": { "a": 0, "k": [100, 100] }, "r": { "a": 0, "k": 0 }, "o": { "a": 0, "k": 100 } },
+                "shapes": [{ "ty": "gr", "it": [circle(80.0), circle(40.0), fill,
+                    { "ty": "tr", "p": { "a": 0, "k": [0, 0] }, "a": { "a": 0, "k": [0, 0] },
+                      "s": { "a": 0, "k": [100, 100] }, "r": { "a": 0, "k": 0 }, "o": { "a": 0, "k": 100 } }] }],
+            }],
+        }))
+        .unwrap()
+    }
+
+    fn render(composition: &Composition) -> Vec<(Fill, bool)> {
+        let mut sink = Fills {
+            probe: Point::new(50.0, 50.0),
+            ..Fills::default()
+        };
+        Renderer::new().append(composition, 0.0, Affine::IDENTITY, 1.0, &mut sink);
+        sink.fills
+    }
+
+    #[test]
+    fn even_odd_fills_leave_holes() {
+        let solid = |rule: u8| serde_json::json!({ "ty": "fl", "c": { "a": 0, "k": [1, 1, 1, 1] }, "o": { "a": 0, "k": 100 }, "r": rule });
+        assert_eq!(render(&rings(solid(2))), vec![(Fill::EvenOdd, false)]);
+        assert_eq!(render(&rings(solid(1))), vec![(Fill::NonZero, true)]);
+    }
+
+    #[test]
+    fn even_odd_gradient_fills_leave_holes() {
+        let gradient = serde_json::json!({
+            "ty": "gf", "t": 1, "r": 2, "o": { "a": 0, "k": 100 },
+            "s": { "a": 0, "k": [0, 0] }, "e": { "a": 0, "k": [100, 0] },
+            "g": { "p": 2, "k": { "a": 0, "k": [0, 1, 1, 1, 1, 1, 1, 1] } },
+        });
+        assert_eq!(render(&rings(gradient)), vec![(Fill::EvenOdd, false)]);
     }
 }
