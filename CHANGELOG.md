@@ -8,10 +8,14 @@ Subheadings to categorize changes are `added, changed, deprecated, removed, fixe
 
 -->
 
-The latest published Velato release is [0.12.0](#0120-2026-09-09) which was released on 2026-09-09.
-You can find its changes [documented below](#0120-2026-09-09).
+The latest published Velato release is [0.13.0](#0130-2026-12-06) which was released on 2026-12-06.
+You can find its changes [documented below](#0130-2026-12-06).
 
 ## [Unreleased]
+
+This release has an [MSRV][] of 1.89.
+
+## [0.13.0][] (2026-12-06)
 
 This release has an [MSRV][] of 1.89.
 
@@ -28,6 +32,8 @@ This release has an [MSRV][] of 1.89.
 - Added `Renderer::append_evaluated()` to render saved evaluations without repeating layer evaluation. ([#130][] by [@RobertBrewitz][])
 
 ### Changed
+
+- Updated Vello to 0.12 and raised the minimum Rust version to 1.89. ([#133](https://github.com/linebender/velato/pull/133))
 
 - Position keyframes now retain spatial tangents (`ti`, `to`) and follow curved motion paths using temporally eased arc length. ([#120][] by [@RobertBrewitz])
 - Renamed `Layer::mask_layer` to `matte` and `Layer::is_mask` to `is_matte_source` to distinguish track mattes from path masks in accordance with lottie spec layers docs. ([#125][] by [@RobertBrewitz][])
@@ -275,7 +281,8 @@ This release has an [MSRV][] of 1.75.
 [#129]: https://github.com/linebender/velato/pull/129
 [#130]: https://github.com/linebender/velato/pull/130
 
-[Unreleased]: https://github.com/linebender/velato/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/linebender/velato/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/linebender/velato/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/linebender/velato/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/linebender/velato/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/linebender/velato/compare/v0.9.0...v0.10.0
