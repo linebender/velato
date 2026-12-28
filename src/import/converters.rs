@@ -502,9 +502,54 @@ fn conv_gradient_colors(
     }
 }
 
+fn conv_stroke(
+    value: &schema::shapes::base_stroke::BaseStrokeShape,
+    default_join: Join,
+    default_cap: Cap,
+) -> model::Stroke {
+    use schema::constants::{
+        line_cap::LineCap, line_join::LineJoin, stroke_dash_type::StrokeDashType,
+    };
+
+    let stroke = animated::Stroke {
+        width: conv_scalar(&value.width),
+        join: match value.line_join {
+            Some(LineJoin::Bevel) => Join::Bevel,
+            Some(LineJoin::Round) => Join::Round,
+            Some(LineJoin::Miter) => Join::Miter,
+            None => default_join,
+        },
+        miter_limit: value.miter_limit,
+        cap: match value.line_cap {
+            Some(LineCap::Butt) => Cap::Butt,
+            Some(LineCap::Round) => Cap::Round,
+            Some(LineCap::Square) => Cap::Square,
+            None => default_cap,
+        },
+    };
+    let mut pattern = Vec::new();
+    let mut offset = Value::Fixed(0.0);
+    for dash in value.dashes.iter().flatten() {
+        // Like lottie-web, every length that is not the offset is part of the pattern.
+        match (&dash.dash_type, &dash.length) {
+            (Some(StrokeDashType::Offset), Some(length)) => offset = conv_scalar(length),
+            (_, Some(length)) => pattern.push(conv_scalar(length)),
+            (_, None) => {}
+        }
+    }
+    if pattern.is_empty() {
+        stroke.into_model()
+    } else {
+        animated::DashedStroke {
+            stroke,
+            pattern,
+            offset,
+        }
+        .into_model()
+    }
+}
+
 fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
-    use schema::constants::line_cap::LineCap;
-    use schema::constants::line_join::LineJoin;
     use schema::shapes::AnyShape;
 
     match value {
@@ -519,35 +564,12 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
             })
         }
         AnyShape::Stroke(value) => {
-            let stroke = animated::Stroke {
-                width: conv_scalar(&value.base_stroke.width),
-                join: match value
-                    .base_stroke
-                    .line_join
-                    .as_ref()
-                    .unwrap_or(&LineJoin::Bevel)
-                {
-                    LineJoin::Bevel => Join::Bevel,
-                    LineJoin::Round => Join::Round,
-                    LineJoin::Miter => Join::Miter,
-                },
-                miter_limit: value.base_stroke.miter_limit,
-                cap: match value
-                    .base_stroke
-                    .line_cap
-                    .as_ref()
-                    .unwrap_or(&LineCap::Butt)
-                {
-                    LineCap::Butt => Cap::Butt,
-                    LineCap::Round => Cap::Round,
-                    LineCap::Square => Cap::Square,
-                },
-            };
+            let stroke = conv_stroke(&value.base_stroke, Join::Bevel, Cap::Butt);
             let color = conv_color(&value.stroke_color);
             let brush = animated::Brush::Solid(color).into_model();
             let opacity = conv_scalar(&value.shape_style.opacity);
             Some(runtime::model::Draw {
-                stroke: Some(stroke.into_model()),
+                stroke: Some(stroke),
                 brush,
                 opacity,
             })
@@ -570,30 +592,7 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
             })
         }
         AnyShape::GradientStroke(value) => {
-            let stroke = animated::Stroke {
-                width: conv_scalar(&value.base_stroke.width),
-                join: match value
-                    .base_stroke
-                    .line_join
-                    .as_ref()
-                    .unwrap_or(&LineJoin::Round)
-                {
-                    LineJoin::Bevel => Join::Bevel,
-                    LineJoin::Round => Join::Round,
-                    LineJoin::Miter => Join::Miter,
-                },
-                miter_limit: value.base_stroke.miter_limit,
-                cap: match value
-                    .base_stroke
-                    .line_cap
-                    .as_ref()
-                    .unwrap_or(&LineCap::Round)
-                {
-                    LineCap::Butt => Cap::Butt,
-                    LineCap::Round => Cap::Round,
-                    LineCap::Square => Cap::Square,
-                },
-            };
+            let stroke = conv_stroke(&value.base_stroke, Join::Round, Cap::Round);
             let is_radial = matches!(
                 value
                     .gradient
@@ -612,7 +611,7 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
             };
             let brush = animated::Brush::Gradient(gradient).into_model();
             Some(Draw {
-                stroke: Some(stroke.into_model()),
+                stroke: Some(stroke),
                 brush,
                 opacity: Value::Fixed(100.0),
             })
@@ -1305,6 +1304,74 @@ mod tests {
             &composition.layers[0].content,
             Content::Image { asset_id } if asset_id == "texture"
         ));
+    }
+
+    #[test]
+    fn solid_stroke_retains_dash_pattern_and_offset() {
+        let source = serde_json::from_value(serde_json::json!({
+            "ty": "st", "w": { "a": 0, "k": 3 }, "o": { "a": 0, "k": 100 },
+            "c": { "a": 0, "k": [1, 0, 0, 1] },
+            "d": [
+                { "n": "d", "v": { "a": 0, "k": 8 } },
+                { "n": "o", "v": { "a": 0, "k": -2 } },
+                { "n": "g", "v": { "a": 0, "k": 5 } }
+            ]
+        }))
+        .unwrap();
+        let stroke = super::conv_draw(&source).unwrap().stroke.unwrap();
+        assert!(
+            stroke.is_fixed(),
+            "a static dash pattern should be evaluated once"
+        );
+        let stroke = stroke.evaluate(0.0);
+        assert_eq!(stroke.as_ref().dash_pattern.as_slice(), &[8.0, 5.0]);
+        assert_eq!(stroke.as_ref().dash_offset, -2.0);
+    }
+
+    #[test]
+    fn dash_without_type_is_part_of_the_pattern() {
+        let source = serde_json::from_value(serde_json::json!({
+            "ty": "st", "w": { "a": 0, "k": 3 }, "o": { "a": 0, "k": 100 },
+            "c": { "a": 0, "k": [1, 0, 0, 1] },
+            "d": [
+                { "v": { "a": 0, "k": 8 } },
+                { "n": "g", "v": { "a": 0, "k": 5 } }
+            ]
+        }))
+        .unwrap();
+        let stroke = super::conv_draw(&source).unwrap().stroke.unwrap();
+        let stroke = stroke.evaluate(0.0);
+        assert_eq!(stroke.as_ref().dash_pattern.as_slice(), &[8.0, 5.0]);
+    }
+
+    #[test]
+    fn gradient_stroke_evaluates_dash_keyframes_at_fixed_width() {
+        let source = serde_json::json!({
+            "ty": "gs", "w": { "a": 0, "k": 3 }, "o": { "a": 0, "k": 100 },
+            "s": { "a": 0, "k": [0, 0] }, "e": { "a": 0, "k": [10, 0] },
+            "g": { "p": 2, "k": { "a": 0, "k": [0, 1, 0, 0, 1, 0, 0, 1] } },
+            "d": [
+                { "n": "d", "v": { "a": 0, "k": 2 } },
+                { "n": "g", "v": { "a": 0, "k": 5 } },
+                { "n": "o", "v": { "a": 0, "k": 3 } }
+            ]
+        });
+        // Each component alone must keep an otherwise fixed stroke animated.
+        for component in 0..3 {
+            let mut source = source.clone();
+            source["d"][component]["v"] = serde_json::json!({ "a": 1, "k": [
+                { "t": 0, "s": [1] }, { "t": 10, "s": [4] }
+            ] });
+            let source = serde_json::from_value(source).unwrap();
+            let stroke = super::conv_draw(&source).unwrap().stroke.unwrap();
+            for (frame, value) in [(0.0, 1.0), (10.0, 4.0)] {
+                let mut expected = [2.0, 5.0, 3.0];
+                expected[component] = value;
+                let style = stroke.evaluate(frame);
+                assert_eq!(style.as_ref().dash_pattern.as_slice(), &expected[..2]);
+                assert_eq!(style.as_ref().dash_offset, expected[2]);
+            }
+        }
     }
 
     #[test]

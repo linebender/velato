@@ -38,7 +38,7 @@
 //! - Time remapping (`tm`)
 //! - Text
 //! - Image embedding
-//! - Advanced shapes (stroke dash, zig-zag, etc.)
+//! - Advanced shapes (zig-zag, etc.)
 //! - Layer effects other than Gaussian blur, drop shadow, fill, and tint
 //! - Correct color stop handling
 //! - Split rotations

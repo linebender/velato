@@ -92,6 +92,7 @@ impl Transform {
 pub enum Stroke {
     Fixed(fixed::Stroke),
     Animated(animated::Stroke),
+    AnimatedDashed(Box<animated::DashedStroke>),
 }
 impl Stroke {
     pub fn is_fixed(&self) -> bool {
@@ -101,6 +102,7 @@ impl Stroke {
         match self {
             Self::Fixed(value) => ValueRef::Borrowed(value),
             Self::Animated(value) => ValueRef::Owned(value.evaluate(frame)),
+            Self::AnimatedDashed(value) => ValueRef::Owned(value.evaluate(frame)),
         }
     }
 }

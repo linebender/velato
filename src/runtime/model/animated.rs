@@ -491,6 +491,46 @@ impl Stroke {
     }
 }
 
+/// A stroke with dash lengths, gaps and an optional phase shift.
+#[derive(Clone, Debug)]
+pub struct DashedStroke {
+    /// Stroke properties shared with a solid stroke.
+    pub stroke: Stroke,
+    /// Alternating dash and gap lengths in path units.
+    pub pattern: Vec<Value<f64>>,
+    /// Offset into the pattern in path units.
+    pub offset: Value<f64>,
+}
+
+impl DashedStroke {
+    /// Evaluates the stroke and its dash pattern at the specified frame.
+    pub fn evaluate(&self, frame: f64) -> kurbo::Stroke {
+        let mut stroke = self.stroke.evaluate(frame).with_dashes(
+            self.offset.evaluate(frame),
+            self.pattern.iter().map(|length| length.evaluate(frame)),
+        );
+        // Negative lengths or an all-zero pattern have no usable dash period.
+        if stroke.dash_pattern.iter().any(|&length| length < 0.0)
+            || stroke.dash_pattern.iter().all(|&length| length == 0.0)
+        {
+            stroke.dash_pattern.clear();
+        }
+        stroke
+    }
+
+    /// Converts the animated value to its model representation.
+    pub fn into_model(self) -> super::Stroke {
+        if self.stroke.is_fixed()
+            && self.offset.is_fixed()
+            && self.pattern.iter().all(Value::is_fixed)
+        {
+            super::Stroke::Fixed(self.evaluate(0.0))
+        } else {
+            super::Stroke::AnimatedDashed(Box::new(self))
+        }
+    }
+}
+
 /// Animated linear or radial gradient.
 #[derive(Clone, Debug)]
 pub struct Gradient {
