@@ -91,7 +91,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v6
 
@@ -121,17 +121,35 @@ jobs:
       - name: cargo clippy (auxiliary)
         run: cargo hack clippy --workspace --locked --optional-deps --each-feature --tests --benches --examples -- -D warnings
 
-  clippy-stable-wasm:
-    name: cargo clippy (wasm32)
+  clippy-stable-cross:
+    name: cargo clippy (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: wasm32
+            target: wasm32-unknown-unknown
+          - name: macOS ARM64
+            target: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v6
+
+      # The scenes example pulls in ring via ureq. Clang needs macOS headers
+      # (including TargetConditionals.h) to compile ring's C sources.
+      - name: Set up macOS headers and archiver from Zig
+        if: matrix.target == 'aarch64-apple-darwin'
+        run: |
+          python3 -m pip install --target "$RUNNER_TEMP/zig" --only-binary=:all: --no-deps ziglang==0.14.1
+          echo "CC_aarch64_apple_darwin=clang" >> "$GITHUB_ENV"
+          echo "AR_aarch64_apple_darwin=$RUNNER_TEMP/zig/ziglang/zig ar" >> "$GITHUB_ENV"
+          echo "CFLAGS_aarch64_apple_darwin=-nostdlibinc -isystem $RUNNER_TEMP/zig/ziglang/lib/libc/include/any-macos-any" >> "$GITHUB_ENV"
 
       - name: install stable toolchain
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_STABLE_VER }}
-          targets: wasm32-unknown-unknown
+          targets: ${{ matrix.target }}
           components: clippy
 
       - name: install cargo-hack
@@ -142,13 +160,14 @@ jobs:
       - name: restore cache
         uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ matrix.target }}
           save-if: ${{ github.event_name != 'merge_group' }}
 
       - name: cargo clippy
-        run: cargo hack clippy --workspace --locked --target wasm32-unknown-unknown --optional-deps --each-feature -- -D warnings
+        run: cargo hack clippy --workspace --locked --target ${{ matrix.target }} --optional-deps --each-feature -- -D warnings
 
       - name: cargo clippy (auxiliary)
-        run: cargo hack clippy --workspace --locked --target wasm32-unknown-unknown --optional-deps --each-feature --tests --benches --examples -- -D warnings
+        run: cargo hack clippy --workspace --locked --target ${{ matrix.target }} --optional-deps --each-feature --tests --benches --examples -- -D warnings
 
   test-stable:
     name: cargo test
@@ -258,7 +277,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     strategy:
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v6
 
@@ -284,9 +303,17 @@ jobs:
       - name: cargo check
         run: cargo hack check ${{ env.RUST_MIN_VER_PKGS }} --locked --optional-deps --each-feature
 
-  check-msrv-wasm:
-    name: cargo check (msrv) (wasm32)
+  check-msrv-cross:
+    name: cargo check (msrv) (${{ matrix.name }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: wasm32
+            target: wasm32-unknown-unknown
+          - name: macOS ARM64
+            target: aarch64-apple-darwin
     steps:
       - uses: actions/checkout@v6
 
@@ -294,7 +321,7 @@ jobs:
         uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ env.RUST_MIN_VER }}
-          targets: wasm32-unknown-unknown
+          targets: ${{ matrix.target }}
 
       - name: install cargo-hack
         uses: taiki-e/install-action@v2
@@ -304,10 +331,11 @@ jobs:
       - name: restore cache
         uses: Swatinem/rust-cache@v2
         with:
+          key: ${{ matrix.target }}
           save-if: ${{ github.event_name != 'merge_group' }}
 
       - name: cargo check
-        run: cargo hack check ${{ env.RUST_MIN_VER_PKGS }} --locked --target wasm32-unknown-unknown --optional-deps --each-feature
+        run: cargo hack check ${{ env.RUST_MIN_VER_PKGS }} --locked --target ${{ matrix.target }} --optional-deps --each-feature
 
   doc:
     name: cargo doc
