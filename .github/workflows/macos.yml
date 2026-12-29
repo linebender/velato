@@ -1,0 +1,25 @@
+# Keep native macOS coverage independent of the CI result used by the Pages deploy.
+# Linux ARM64 runs the workspace tests in the merge queue.
+name: macOS
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: cargo test (macos-latest)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Run workspace tests and doctests
+        run: cargo test --workspace --locked --all-features --no-fail-fast
+        env:
+          VELLO_CI_GPU_SUPPORT: 'yes'
