@@ -137,12 +137,12 @@ jobs:
 
       # The scenes example pulls in ring via ureq. Clang needs macOS headers
       # (including TargetConditionals.h) to compile ring's C sources.
-      - name: Install macOS headers from Zig
+      - name: Set up macOS headers and archiver from Zig
         if: matrix.target == 'aarch64-apple-darwin'
         run: |
           python3 -m pip install --target "$RUNNER_TEMP/zig" --only-binary=:all: --no-deps ziglang==0.14.1
           echo "CC_aarch64_apple_darwin=clang" >> "$GITHUB_ENV"
-          echo "AR_aarch64_apple_darwin=llvm-ar" >> "$GITHUB_ENV"
+          echo "AR_aarch64_apple_darwin=$RUNNER_TEMP/zig/ziglang/zig ar" >> "$GITHUB_ENV"
           echo "CFLAGS_aarch64_apple_darwin=-nostdlibinc -isystem $RUNNER_TEMP/zig/ziglang/lib/libc/include/any-macos-any" >> "$GITHUB_ENV"
 
       - name: install stable toolchain
