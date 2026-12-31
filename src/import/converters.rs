@@ -588,7 +588,7 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
             Some(Draw {
                 stroke: None,
                 brush,
-                opacity: Value::Fixed(100.0),
+                opacity: conv_scalar(&value.shape_style.opacity),
             })
         }
         AnyShape::GradientStroke(value) => {
@@ -613,7 +613,7 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
             Some(Draw {
                 stroke: Some(stroke),
                 brush,
-                opacity: Value::Fixed(100.0),
+                opacity: conv_scalar(&value.shape_style.opacity),
             })
         }
         _ => None,
@@ -1304,6 +1304,22 @@ mod tests {
             &composition.layers[0].content,
             Content::Image { asset_id } if asset_id == "texture"
         ));
+    }
+
+    #[test]
+    fn gradients_keep_their_opacity() {
+        for ty in ["gf", "gs"] {
+            let source = serde_json::from_value(serde_json::json!({
+                "ty": ty, "t": 1, "w": { "a": 0, "k": 3 },
+                "o": { "a": 1, "k": [{ "t": 0, "s": [40] }, { "t": 10, "s": [80] }] },
+                "s": { "a": 0, "k": [0, 0] }, "e": { "a": 0, "k": [10, 0] },
+                "g": { "p": 2, "k": { "a": 0, "k": [0, 1, 0, 0, 1, 0, 0, 1] } }
+            }))
+            .unwrap();
+            let opacity = super::conv_draw(&source).unwrap().opacity;
+            assert_eq!(opacity.evaluate(0.0), 40.0, "{ty}");
+            assert_eq!(opacity.evaluate(10.0), 80.0, "{ty}");
+        }
     }
 
     #[test]

@@ -23,6 +23,7 @@ This release has an [MSRV][] of 1.89.
 ### Fixed
 
 - Animated paths now follow their keyframes' easing instead of morphing linearly. ([#138][] by [@RobertBrewitz][])
+- Gradient fills and gradient strokes honor their opacity (`o`) instead of always drawing at 100%. ([#143][] by [@RobertBrewitz][])
 
 ## [0.13.0][] (2026-12-06)
 
@@ -293,6 +294,7 @@ This release has an [MSRV][] of 1.75.
 [#132]: https://github.com/linebender/velato/pull/132
 [#137]: https://github.com/linebender/velato/pull/137
 [#138]: https://github.com/linebender/velato/pull/138
+[#143]: https://github.com/linebender/velato/pull/143
 
 [Unreleased]: https://github.com/linebender/velato/compare/v0.13.0...HEAD
 [0.13.0]: https://github.com/linebender/velato/compare/v0.12.0...v0.13.0
