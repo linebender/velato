@@ -5,6 +5,7 @@ use super::{RenderSink, Renderer};
 use crate::model::{ImageAsset, fixed};
 use crate::{Composition, EvaluationError, FilterEffect, FilterLayerResult};
 use kurbo::{Affine, PathEl, Shape};
+use peniko::{Style, StyleRef};
 use std::ops::Range;
 
 const MAX_PATH_ELEMENTS: usize = 65_536;
@@ -56,8 +57,8 @@ impl PreparedScene {
                     sink.push_clip_layer(transform(*recorded), &&self.elements[range.clone()]);
                 }
                 Command::Pop => sink.pop_layer(),
-                Command::Draw(stroke, recorded, brush, range) => sink.draw(
-                    stroke.as_deref(),
+                Command::Draw(style, recorded, brush, range) => sink.draw(
+                    style.as_ref().into(),
                     transform(*recorded),
                     brush,
                     &&self.elements[range.clone()],
@@ -137,12 +138,7 @@ enum Command {
     Layer(peniko::BlendMode, f32, Affine, Range<usize>),
     Clip(Affine, Range<usize>),
     Pop,
-    Draw(
-        Option<Box<fixed::Stroke>>,
-        Affine,
-        fixed::Brush,
-        Range<usize>,
-    ),
+    Draw(Box<Style>, Affine, fixed::Brush, Range<usize>),
     Begin(String, usize),
     End,
 }
@@ -208,7 +204,7 @@ impl RenderSink for RecordingSink {
 
     fn draw(
         &mut self,
-        stroke: Option<&fixed::Stroke>,
+        style: StyleRef<'_>,
         transform: Affine,
         brush: &fixed::Brush,
         shape: &impl Shape,
@@ -218,14 +214,7 @@ impl RenderSink for RecordingSink {
             return;
         }
         if let Some(path) = self.path(shape) {
-            self.push(|| {
-                Command::Draw(
-                    stroke.cloned().map(Box::new),
-                    transform,
-                    brush.clone(),
-                    path,
-                )
-            });
+            self.push(|| Command::Draw(Box::new(style.to_owned()), transform, brush.clone(), path));
         }
     }
 
@@ -284,16 +273,18 @@ mod tests {
 
         fn draw(
             &mut self,
-            stroke: Option<&fixed::Stroke>,
+            style: StyleRef<'_>,
             transform: Affine,
             brush: &fixed::Brush,
             shape: &impl Shape,
         ) {
             let path: Vec<_> = shape.path_elements(0.1).collect();
-            self.0.push(format!(
-                "draw {:?} {transform:?} {brush:?} {path:?}",
-                stroke.map(|stroke| stroke.width)
-            ));
+            let style = match style {
+                StyleRef::Fill(rule) => format!("fill {rule:?}"),
+                StyleRef::Stroke(stroke) => format!("stroke {}", stroke.width),
+            };
+            self.0
+                .push(format!("{style} {transform:?} {brush:?} {path:?}"));
         }
 
         fn draw_image(&mut self, _: &ImageAsset, _: Affine, _: f64) {
@@ -330,7 +321,7 @@ mod tests {
                       "r": { "a": 0, "k": 0 } },
                     { "ty": "st", "c": { "a": 0, "k": [0, 0, 1, 1] }, "o": { "a": 0, "k": 100 },
                       "w": { "a": 0, "k": 2 }, "lc": 1, "lj": 1 },
-                    { "ty": "fl", "c": { "a": 0, "k": [1, 0, 0, 1] }, "o": { "a": 0, "k": 100 } }
+                    { "ty": "fl", "c": { "a": 0, "k": [1, 0, 0, 1] }, "o": { "a": 0, "k": 100 }, "r": 2 }
                 ]
             }]
         }))
@@ -350,7 +341,8 @@ mod tests {
             .unwrap();
         let mut replayed = Log::default();
         prepared.append(&mut replayed);
-        assert!(direct.0.iter().any(|call| call.starts_with("draw Some(")));
+        assert!(direct.0.iter().any(|call| call.starts_with("stroke ")));
+        assert!(direct.0.iter().any(|call| call.starts_with("fill EvenOdd")));
         assert_eq!(direct.0, replayed.0);
 
         // Replaying twice appends twice.

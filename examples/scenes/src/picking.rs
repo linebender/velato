@@ -21,7 +21,7 @@ use std::{collections::HashSet, sync::Arc};
 
 use instant::Instant;
 use kurbo::{Affine, Point, Rect, Shape, Vec2};
-use peniko::{BlendMode, Brush, Color, Fill};
+use peniko::{BlendMode, Brush, Color, Fill, StyleRef};
 use velato::{
     Composition, RenderSink, Renderer,
     model::{ImageAsset, fixed},
@@ -183,7 +183,7 @@ impl RenderSink for PickingScene<'_> {
 
     fn draw(
         &mut self,
-        stroke: Option<&fixed::Stroke>,
+        style: StyleRef<'_>,
         transform: Affine,
         brush: &fixed::Brush,
         shape: &impl Shape,
@@ -194,11 +194,9 @@ impl RenderSink for PickingScene<'_> {
             self.tracker.accumulate_bounds(transformed);
         }
 
-        if let Some(stroke) = stroke {
-            self.scene.stroke(stroke, transform, brush, None, shape);
-        } else {
-            self.scene
-                .fill(Fill::NonZero, transform, brush, None, shape);
+        match style {
+            StyleRef::Fill(rule) => self.scene.fill(rule, transform, brush, None, shape),
+            StyleRef::Stroke(stroke) => self.scene.stroke(stroke, transform, brush, None, shape),
         }
     }
 

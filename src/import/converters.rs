@@ -17,11 +17,12 @@ use crate::schema::animated_properties::keyframe_bezier_handle::{
 };
 use crate::schema::animated_properties::multi_dimensional::MultiDimensional;
 use crate::schema::animated_properties::split_vector::SplitVector;
+use crate::schema::constants::fill_rule::FillRule;
 use crate::schema::constants::gradient_type::GradientType;
 use crate::schema::{helpers::int_boolean::BoolInt, layers::AnyLayer};
 use crate::{Composition, schema};
 use kurbo::{Cap, Join, Point, Size, Vec2};
-use peniko::{BlendMode, Color, Mix};
+use peniko::{BlendMode, Color, Fill, Mix};
 use std::collections::HashMap;
 
 fn process_layers(source_layers: &[AnyLayer], idmap: &mut HashMap<usize, usize>) -> Vec<Layer> {
@@ -290,6 +291,14 @@ pub fn conv_transform(
     };
     let opacity = conv_scalar(value.opacity.as_ref().unwrap_or(&FLOAT_VALUE_ONE_HUNDRED));
     (transform.into_model(), opacity)
+}
+
+/// Lottie's `r`; absent means non-zero.
+fn conv_fill_rule(rule: Option<&FillRule>) -> Fill {
+    match rule {
+        Some(FillRule::EvenOdd) => Fill::EvenOdd,
+        _ => Fill::NonZero,
+    }
 }
 
 pub fn conv_shape_transform(value: &schema::shapes::transform::TransformShape) -> GroupTransform {
@@ -561,6 +570,7 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
                 stroke: None,
                 brush,
                 opacity,
+                fill: conv_fill_rule(value.fill_rule.as_ref()),
             })
         }
         AnyShape::Stroke(value) => {
@@ -572,6 +582,7 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
                 stroke: Some(stroke),
                 brush,
                 opacity,
+                fill: Fill::NonZero,
             })
         }
         AnyShape::GradientFill(value) => {
@@ -589,6 +600,7 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
                 stroke: None,
                 brush,
                 opacity: Value::Fixed(100.0),
+                fill: conv_fill_rule(value.fill_rule.as_ref()),
             })
         }
         AnyShape::GradientStroke(value) => {
@@ -614,6 +626,7 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
                 stroke: Some(stroke),
                 brush,
                 opacity: Value::Fixed(100.0),
+                fill: Fill::NonZero,
             })
         }
         _ => None,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 
 use kurbo::{Affine, PathEl, Point, Shape as _, Size, Vec2};
-use peniko::{BlendMode, Color};
+use peniko::{BlendMode, Color, Fill};
 use std::ops::Range;
 
 /// Raster image metadata. Loading and decoding belong to [`crate::RenderSink`].
@@ -229,6 +229,8 @@ pub struct Draw {
     pub brush: Brush,
     /// Opacity of the draw operation.
     pub opacity: Value<f64>,
+    /// Fill rule across the group's paths; ignored for strokes.
+    pub fill: Fill,
 }
 
 /// Elements of a shape layer.
