@@ -18,6 +18,7 @@ use crate::schema::animated_properties::keyframe_bezier_handle::{
 use crate::schema::animated_properties::multi_dimensional::MultiDimensional;
 use crate::schema::animated_properties::split_vector::SplitVector;
 use crate::schema::constants::gradient_type::GradientType;
+use crate::schema::shapes::AnyShape;
 use crate::schema::{helpers::int_boolean::BoolInt, layers::AnyLayer};
 use crate::{Composition, schema};
 use kurbo::{Cap, Join, Point, Size, Vec2};
@@ -620,7 +621,29 @@ fn conv_draw(value: &schema::shapes::AnyShape) -> Option<runtime::model::Draw> {
     }
 }
 
+fn is_shape_hidden(value: &AnyShape) -> bool {
+    let element = match value {
+        AnyShape::Group(value) => &value.graphic_element,
+        AnyShape::Rectangle(value) => &value.shape.graphic_element,
+        AnyShape::Ellipse(value) => &value.shape.graphic_element,
+        AnyShape::Path(value) => &value.shape.graphic_element,
+        AnyShape::PolyStar(value) => &value.shape.graphic_element,
+        AnyShape::Fill(value) => &value.shape_style.graphic_element,
+        AnyShape::Stroke(value) => &value.shape_style.graphic_element,
+        AnyShape::GradientFill(value) => &value.shape_style.graphic_element,
+        AnyShape::GradientStroke(value) => &value.shape_style.graphic_element,
+        AnyShape::Trim(value) => &value.modifier.graphic_element,
+        AnyShape::Repeater(value) => &value.modifier.graphic_element,
+        _ => return false,
+    };
+    element.hidden == Some(true)
+}
+
 fn conv_shape(value: &schema::shapes::AnyShape) -> Option<crate::runtime::model::Shape> {
+    if is_shape_hidden(value) {
+        return None;
+    }
+
     match conv_draw(value) {
         Some(draw) => {
             return Some(crate::runtime::model::Shape::Draw(draw));
@@ -657,10 +680,6 @@ fn conv_shape(value: &schema::shapes::AnyShape) -> Option<crate::runtime::model:
         schema::shapes::AnyShape::Repeater(value) => {
             use schema::constants::composite::Composite;
             use schema::helpers::transform::{AnyTransformP, AnyTransformR};
-
-            if value.modifier.graphic_element.hidden == Some(true) {
-                return None;
-            }
 
             let transform = &value.transform.transform.transform;
             let position = match &transform.position {
@@ -1159,9 +1178,11 @@ mod tests {
                 visual_object::VisualObject,
             },
             layers::{AnyLayer, layer::Layer, shape::ShapeLayer, visual::VisualLayer},
+            shapes::AnyShape,
         },
     };
     use kurbo::{Point, Vec2};
+    use serde_json::json;
 
     #[expect(deprecated, reason = "Uses deprecated VisualLayer fields")]
     fn make_shape_layer(hidden: bool, matte_target: bool) -> AnyLayer {
@@ -1372,6 +1393,46 @@ mod tests {
                 assert_eq!(style.as_ref().dash_offset, expected[2]);
             }
         }
+    }
+
+    #[test]
+    fn hidden_shape_items_are_skipped() {
+        let source: AnyShape = serde_json::from_value(json!({
+            "ty": "gr",
+            "it": [
+                { "ty": "rc", "hd": true, "d": 1,
+                  "p": { "a": 0, "k": [0, 0] }, "s": { "a": 0, "k": [10, 10] }, "r": { "a": 0, "k": 0 } },
+                { "ty": "el", "d": 1, "p": { "a": 0, "k": [0, 0] }, "s": { "a": 0, "k": [10, 10] } },
+                { "ty": "tm", "hd": true, "m": 1,
+                  "s": { "a": 0, "k": 0 }, "e": { "a": 0, "k": 50 }, "o": { "a": 0, "k": 0 } },
+                { "ty": "fl", "hd": true, "c": { "a": 0, "k": [1, 0, 0, 1] }, "o": { "a": 0, "k": 100 } },
+                { "ty": "fl", "c": { "a": 0, "k": [0, 0, 1, 1] }, "o": { "a": 0, "k": 100 } },
+                { "ty": "tr", "p": { "a": 0, "k": [0, 0] }, "a": { "a": 0, "k": [0, 0] },
+                  "s": { "a": 0, "k": [100, 100] }, "r": { "a": 0, "k": 0 }, "o": { "a": 0, "k": 100 } }
+            ]
+        }))
+        .unwrap();
+
+        let model::Shape::Group(shapes, _) = conv_shape(&source).unwrap() else {
+            panic!("expected a group");
+        };
+        assert_eq!(shapes.len(), 2);
+        assert!(matches!(shapes[0], model::Shape::Geometry(_)));
+        assert!(matches!(shapes[1], model::Shape::Draw(_)));
+    }
+
+    #[test]
+    fn hidden_group_is_skipped_with_its_content() {
+        let group = |hidden: bool| -> AnyShape {
+            serde_json::from_value(json!({
+                "ty": "gr", "hd": hidden, "it": [
+                    { "ty": "el", "d": 1, "p": { "a": 0, "k": [0, 0] }, "s": { "a": 0, "k": [10, 10] } }
+                ]
+            }))
+            .unwrap()
+        };
+        assert!(conv_shape(&group(false)).is_some());
+        assert!(conv_shape(&group(true)).is_none());
     }
 
     #[test]
