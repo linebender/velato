@@ -361,11 +361,15 @@ impl Spline {
     /// Evaluates the spline at the given frame and emits the elements
     /// to the specified path.
     pub fn evaluate(&self, frame: f64, path: &mut Vec<PathEl>) -> bool {
-        let Some(([ix0, ix1], t, _easing, hold)) = Time::frames_and_weight(&self.times, frame)
+        let Some(([ix0, ix1], t, easing, hold)) = Time::frames_and_weight(&self.times, frame)
         else {
             return false;
         };
-        let t = if hold { 0.0 } else { t };
+        let t = if hold {
+            0.0
+        } else {
+            0.0_f64.tween(&1.0, t, &easing)
+        };
         let (Some(from), Some(to)) = (self.values.get(ix0), self.values.get(ix1)) else {
             return false;
         };
@@ -678,5 +682,47 @@ impl Trim {
         } else {
             super::Trim::Animated(self)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_morph_follows_its_easing() {
+        let time = |frame: f64| Time {
+            frame,
+            // Slow out, as an ease-in curve.
+            in_tangent: Some(EasingHandle { x: 1.0, y: 1.0 }),
+            out_tangent: Some(EasingHandle { x: 0.9, y: 0.0 }),
+            hold: false,
+        };
+        let at = |x: f64| SplineKeyframeValues {
+            start: vec![Point::new(x, 0.0), Point::ZERO, Point::ZERO],
+            end: None,
+        };
+        let spline = Spline {
+            is_closed: false,
+            times: vec![time(0.0), time(10.0)],
+            values: vec![at(0.0), at(100.0)],
+        };
+        let mut path = Vec::new();
+        assert!(spline.evaluate(5.0, &mut path));
+        let Some(PathEl::MoveTo(point)) = path.first() else {
+            panic!("{path:?}");
+        };
+        let eased = 0.0_f64.tween(
+            &100.0,
+            0.5,
+            &Easing {
+                o: EasingHandle { x: 0.9, y: 0.0 },
+                i: EasingHandle { x: 1.0, y: 1.0 },
+            },
+        );
+        assert!(
+            (point.x - eased).abs() < 1e-9 && point.x < 40.0,
+            "{point:?}"
+        );
     }
 }
