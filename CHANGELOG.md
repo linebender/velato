@@ -18,6 +18,7 @@ This release has an [MSRV][] of 1.89.
 ### Added
 
 - Added dash patterns and animated dash offsets for solid and gradient strokes. Exhaustive matches on `model::Stroke` must handle `AnimatedDashed`. ([#132][] by [@kremnyi][])
+- Added `Renderer::try_prepare()` and `PreparedScene` to record a frame's drawing commands and replay them, optionally with an instance transform, via `PreparedScene::append()` and `PreparedScene::append_with_transform()`. ([#137][] by [@RobertBrewitz][])
 
 ## [0.13.0][] (2026-12-06)
 
@@ -286,6 +287,7 @@ This release has an [MSRV][] of 1.75.
 [#129]: https://github.com/linebender/velato/pull/129
 [#130]: https://github.com/linebender/velato/pull/130
 [#132]: https://github.com/linebender/velato/pull/132
+[#137]: https://github.com/linebender/velato/pull/137
 
 [Unreleased]: https://github.com/linebender/velato/compare/v0.13.0...HEAD
 [0.13.0]: https://github.com/linebender/velato/compare/v0.12.0...v0.13.0
