@@ -380,7 +380,13 @@ impl Spline {
                 to.start.as_slice()
             }
         };
-        (from.start.as_slice(), to_slice, t).to_path(self.is_closed, path);
+        // On a hold keyframe, or exactly on any keyframe, there is nothing to blend. Draw that
+        // keyframe's path as it is, since blending drops points the next path doesn't have.
+        if t == 0.0 {
+            from.start.as_slice().to_path(self.is_closed, path);
+        } else {
+            (from.start.as_slice(), to_slice, t).to_path(self.is_closed, path);
+        }
         true
     }
 }
